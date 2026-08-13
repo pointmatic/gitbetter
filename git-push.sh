@@ -140,9 +140,20 @@ if ${AMEND}; then
     info "${BOLD}Mode:${RESET}     ${Y}amend${RESET}  ${DIM}(replaces last commit, force-pushes)${RESET}"
 fi
 if [[ -n "${BRANCH_NAME}" ]]; then
-    info "${BOLD}Branch:${RESET}   ${M}${BRANCH_NAME}${RESET}  ${DIM}(branch → PR workflow)${RESET}"
+    # Display-only existence check: the actual switch/create (and the
+    # tombstone guard) still happens in Step 2.
+    if local_branch_exists "${BRANCH_NAME}"; then
+        info "${BOLD}Branch:${RESET}   ${M}${BRANCH_NAME}${RESET}  ${DIM}(branch → PR workflow)${RESET}"
+    else
+        info "${BOLD}Branch:${RESET}   ${M}${BRANCH_NAME}${RESET}  ${DIM}(new branch → PR workflow)${RESET}"
+    fi
 else
-    info "${BOLD}Branch:${RESET}   ${DIM}(current branch — direct push)${RESET}"
+    BANNER_BRANCH="$(current_branch_or_empty)"
+    if [[ -n "${BANNER_BRANCH}" ]]; then
+        info "${BOLD}Branch:${RESET}   ${M}${BANNER_BRANCH}${RESET}  ${DIM}(current branch — direct push)${RESET}"
+    else
+        info "${BOLD}Branch:${RESET}   ${Y}(detached HEAD)${RESET}  ${DIM}(direct push)${RESET}"
+    fi
 fi
 
 # ── Step 1 · Show Recent Commit ─────────────────────────────

@@ -162,6 +162,50 @@ teardown() {
     [[ "${output}" == *"amend"* ]]
 }
 
+# ── Summary-banner branch line (F.c.1) ──────────────────────
+#
+# The banner line still carries ANSI color codes, so these tests grep
+# the "Branch:" line out of the output and match substrings within it
+# rather than against the whole transcript — that keeps the assertion
+# anchored to the banner and immune to the same words appearing in a
+# later step.
+
+@test "git-push: no branch arg → banner names the current branch, keeps direct-push suffix" {
+    git switch -q -c feat/banner-name
+    run bash -c "echo n | '${GIT_PUSH_SH}' 'msg'"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"feat/banner-name"* ]]
+    [[ "${BRANCH_LINE}" == *"(current branch"* ]]
+    [[ "${BRANCH_LINE}" == *"direct push)"* ]]
+}
+
+@test "git-push: branch arg with no local ref → banner labels it a new branch" {
+    run bash -c "echo n | '${GIT_PUSH_SH}' 'msg' brand-new-branch"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"brand-new-branch"* ]]
+    [[ "${BRANCH_LINE}" == *"new branch"* ]]
+}
+
+@test "git-push: branch arg with existing local ref → banner does not say new branch" {
+    git branch already-here
+    run bash -c "echo n | '${GIT_PUSH_SH}' 'msg' already-here"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"already-here"* ]]
+    [[ "${BRANCH_LINE}" == *"PR workflow)"* ]]
+    [[ "${BRANCH_LINE}" != *"new branch"* ]]
+}
+
+@test "git-push: detached HEAD → banner degrades to (detached HEAD) without erroring" {
+    git checkout -q --detach HEAD
+    run bash -c "echo n | '${GIT_PUSH_SH}' 'msg'"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"detached HEAD"* ]]
+}
+
 # ── Branch Workflow (D.f) ───────────────────────────────────
 
 @test "git-push --keep: on non-main branch, no cleanup prompt; branch kept" {

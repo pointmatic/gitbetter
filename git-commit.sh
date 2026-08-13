@@ -144,9 +144,20 @@ if ${AMEND}; then
     info "${BOLD}Mode:${RESET}     ${Y}amend${RESET}  ${DIM}(replaces last commit)${RESET}"
 fi
 if [[ -n "${BRANCH_NAME}" ]]; then
-    info "${BOLD}Branch:${RESET}   ${M}${BRANCH_NAME}${RESET}  ${DIM}(branch workflow)${RESET}"
+    # Display-only existence check: the actual switch/create (and the
+    # tombstone guard) still happens in Step 2.
+    if local_branch_exists "${BRANCH_NAME}"; then
+        info "${BOLD}Branch:${RESET}   ${M}${BRANCH_NAME}${RESET}  ${DIM}(branch workflow)${RESET}"
+    else
+        info "${BOLD}Branch:${RESET}   ${M}${BRANCH_NAME}${RESET}  ${DIM}(new branch workflow)${RESET}"
+    fi
 else
-    info "${BOLD}Branch:${RESET}   ${DIM}(current branch)${RESET}"
+    BANNER_BRANCH="$(current_branch_or_empty)"
+    if [[ -n "${BANNER_BRANCH}" ]]; then
+        info "${BOLD}Branch:${RESET}   ${M}${BANNER_BRANCH}${RESET}  ${DIM}(current branch)${RESET}"
+    else
+        info "${BOLD}Branch:${RESET}   ${Y}(detached HEAD)${RESET}"
+    fi
 fi
 info "${BOLD}Push:${RESET}     ${DIM}no — commit stays local (push later with git-push)${RESET}"
 

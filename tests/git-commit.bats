@@ -220,6 +220,47 @@ teardown() {
     [[ "${output}" == *"amend"* ]]
 }
 
+# ── Summary-banner branch line (F.c.1) ──────────────────────
+#
+# See the matching block in git-push.bats: these grep the "Branch:"
+# line out of the still-colorized output so the assertion stays
+# anchored to the banner.
+
+@test "git-commit: no branch arg → banner names the current branch" {
+    git switch -q -c feat/banner-name
+    run bash -c "echo n | '${GIT_COMMIT_SH}' 'msg'"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"feat/banner-name"* ]]
+    [[ "${BRANCH_LINE}" == *"(current branch)"* ]]
+}
+
+@test "git-commit: branch arg with no local ref → banner labels it a new branch" {
+    run bash -c "echo n | '${GIT_COMMIT_SH}' 'msg' brand-new-branch"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"brand-new-branch"* ]]
+    [[ "${BRANCH_LINE}" == *"new branch"* ]]
+}
+
+@test "git-commit: branch arg with existing local ref → banner does not say new branch" {
+    git branch already-here
+    run bash -c "echo n | '${GIT_COMMIT_SH}' 'msg' already-here"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"already-here"* ]]
+    [[ "${BRANCH_LINE}" == *"(branch workflow)"* ]]
+    [[ "${BRANCH_LINE}" != *"new branch"* ]]
+}
+
+@test "git-commit: detached HEAD → banner degrades to (detached HEAD) without erroring" {
+    git checkout -q --detach HEAD
+    run bash -c "echo n | '${GIT_COMMIT_SH}' 'msg'"
+    [ "${status}" -eq 0 ]
+    BRANCH_LINE="$(printf '%s\n' "${output}" | grep 'Branch:')"
+    [[ "${BRANCH_LINE}" == *"detached HEAD"* ]]
+}
+
 # ── Project-Guide pathspec exclusion ────────────────────────
 
 @test "git-commit: .project-guide.yml present → docs/project-guide excluded from commit" {

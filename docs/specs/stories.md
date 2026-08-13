@@ -51,14 +51,95 @@ This new command will have the same functionality/flag(s)/params/subcommand(s) a
 
 ---
 
-### Story F.b: v1.7.1 Re-release to deliver `git-commit` via the automated pipeline
+### Story F.b: v1.7.1 Re-release to deliver `git-commit` via the automated pipeline [Done]
 
 The v1.7.0 tarball already contains `git-commit.sh`, but the Homebrew formula's `install` block didn't list it, so users who installed/upgraded to 1.7.0 before the formula fix have a 1.7.0 with no `git-commit` — and `brew upgrade` will never offer them anything since the version is unchanged. The formula is now fixed (`homebrew-tap` commits `bec2df8` + `a804055`); a patch tag gives every user a clean upgrade path through the standard pipeline (tag → auto-bump PR → approve → `brew upgrade`).
 
 - [x] `CHANGELOG.md`: `## [1.7.1]` entry (packaging/distribution fix; no functional code changes)
 - [x] Bump version 1.7.0 → 1.7.1: `GITBETTER_VERSION` in `lib/ui.sh` + `--version` assertions in all `tests/*.bats`
 - [x] shellcheck + `bats tests/` pass
-- [ ] Commit, tag `v1.7.1`, push tag → approve auto-bump PR on `homebrew-tap`
+- [x] Commit, tag `v1.7.1`, push tag → approve auto-bump PR on `homebrew-tap`
+
+---
+
+### Story-bundle F.c: Branch management (v1.8.0 release)
+
+When working off main, let's add some improvements that make the UX more clear and helpful. 
+
+> **v1.8.0 bundle (F.c.1 → F.c.3).** These three stories ship as one release. F.c.1 and F.c.2 run unversioned; F.c.3 owns the single bump and tag (minor — the bundle's highest-impact change is a new command).
+
+---
+
+### Story F.c.1: Show the branch name in the summary banner [Done]
+
+When continuing on the current branch, the messaging is unnecessarily opaque on `git-push` and `git-commit`: "Branch: (current branch — direct push)" or "Branch: (current branch)".
+
+Logically, it's simpler to leave off the branch name, but when working on a branch other than `main`, especially when it is locked/requires pull requests, seeing the branch name up front is better than committing and then rolling back on failure.
+
+Target wording:
+- `git-push` — `Branch:   <current_branch_name>  (current branch — direct push)`
+- `git-commit` — `Branch:   <current_branch_name>  (current branch)`
+
+The branch name takes the same `${M}` highlight the explicit-branch path already uses (`git-push.sh:143`, `git-commit.sh:147`); the parenthetical stays `${DIM}`.
+
+**New-branch label.** Today the banner prints `(branch → PR workflow)` / `(branch workflow)` whether or not the branch exists — the only "new branch" signal is `Creating new branch X` at the switch step, several prompts later (`git-push.sh:187`, `git-commit.sh:192`). Branch existence is knowable at banner time via `git show-ref --verify --quiet refs/heads/<name>`, so the banner should say `(new branch → PR workflow)` / `(new branch)` when the ref is absent. This is a display-only lookup — it must not alter the existing tombstone/switch logic in Step 2.
+
+- [x] `git-push.sh`: prepend `${CURRENT_BRANCH}` to the no-branch-arg banner line, keeping the `(current branch — direct push)` suffix
+- [x] `git-commit.sh`: same, keeping the `(current branch)` suffix
+- [x] Both scripts: `(new branch …)` parenthetical when the named branch has no local ref; existing wording when it does
+- [x] Detached HEAD: banner degrades to `(detached HEAD)` rather than erroring — `git symbolic-ref --short HEAD` fails under `set -e`
+- [x] `tests/git-push.bats` + `tests/git-commit.bats`: assert the branch name appears in the banner (no-arg path), and assert the new-vs-existing parenthetical on the branch-arg path
+- [x] shellcheck + `bats tests/` pass
+- [x] No version bump — bundled into v1.8.0 (see F.c.3)
+
+**Implementation notes.** The two git primitives landed in `lib/ui.sh` (`current_branch_or_empty`, `local_branch_exists`) rather than being duplicated per script, alongside the existing `fetch_quiet_or_warn`; the wording stayed in each command since it differs between them. `git-commit`'s new-branch parenthetical reads `(new branch workflow)` — symmetrical with its existing `(branch workflow)` — rather than the bare `(new branch)` sketched above.
+
+---
+
+### Story F.c.2: `git-merged` — resume an aborted branch cleanup [Planned]
+
+Sometimes the developer forgets, or realizes after the fact, that they should not have hit enter on the cleanup prompt. `git-merged` picks up where the prompt aborted: switch to main, pull the merged code, delete the local branch.
+
+This is the same sequence `git-push` runs behind its `Merge complete? Clean up (switch to main, pull, delete branch)?` prompt (`git-push.sh:398-412`), lifted into a standalone command so it can be run later.
+
+**Proposed interface** (developer to confirm before implementation begins):
+
+```
+git-merged [branch_name]        # defaults to the current branch
+git-merged --help | --version
+```
+
+- Refuses to run when the resolved branch is `main` (nothing to clean up).
+- Confirmation gate showing exactly what will happen before any git runs.
+- Runs `git switch main` → `git fetch --prune` → `git pull --ff-only` → `git branch -D <branch>`, then appends the tombstone entry to `.git/gitbetter-deleted-branches` the same way `git-push` does.
+- **Open question:** verify the PR actually merged first, via `gh pr view <branch> --json state -q .state`? That is the deferred item already sitting in this file's Future section (Story D.f out-of-scope). Options: pull it in here as an advisory check when `gh` is present, or keep the command dumb and rely on the confirmation gate.
+
+- [ ] `git-merged.sh` — copyright/SPDX header, `set -euo pipefail`, sources `lib/ui.sh` via the `SCRIPT_DIR` + `pwd -P` pattern
+- [ ] Meta flags `--help` / `--version` handled before any git work, matching `git-commit.sh:56-60`
+- [ ] Cleanup sequence + tombstone write, reusing `git-push.sh`'s behavior exactly
+- [ ] `main`-branch guard and clean abort path (`confirm` vs `ask_yn` — see `project-essentials.md`)
+- [ ] `gitbetter.sh`: add `git-merged` to the `Commands:` block and the "Run \`…\` --help" line
+- [ ] `tests/git-merged.bats` — new test file following the existing bats layout
+- [ ] shellcheck + `bats tests/` pass
+- [ ] No version bump — bundled into v1.8.0 (see F.c.3)
+
+---
+
+### Story F.c.3: v1.8.0 Documentation, version bump, and release [Planned]
+
+Ships the F-1 bundle. Every doc that enumerates the command set (`git-push` / `git-commit` / `git-tag`) needs `git-merged` added — the same enumeration F.a had to chase, plus the banner-wording change from F.c.1.
+
+- [ ] Bump version 1.7.1 → 1.8.0: `GITBETTER_VERSION` in `lib/ui.sh` + `--version` assertions in all `tests/*.bats`
+- [ ] `CHANGELOG.md`: `## [1.8.0]` entry covering F.c.1 + F.c.2
+- [ ] `README.md` (tagline, commands overview, new `git-merged` section, dev shellcheck list)
+- [ ] `docs/specs/features.md` (Core Requirements list, Inputs tables, new FR for `git-merged`, FR-9 command lists, Acceptance Criteria)
+- [ ] `docs/specs/tech-spec.md` (repo layout, meta-flag section, new `git-merged.sh` section, command table, Shared Flags, test layout, Homebrew formula snippet)
+- [ ] `docs/specs/concept.md` (solution statement + in-scope list)
+- [ ] `docs/specs/project-essentials.md` (command-script lists in the `lib/ui.sh` and `.sh`-extension sections)
+- [ ] `.github/workflows/ci.yml` (shellcheck file list — config, not a doc, but the same enumeration)
+- [ ] shellcheck + `bats tests/` pass
+- [ ] Commit, tag `v1.8.0`, push tag → approve auto-bump PR on `homebrew-tap`
+  - **Out of repo:** the Homebrew formula in `pointmatic/homebrew-tap` must add `git-merged.sh` + a `bin/git-merged` wrapper at release time, or the new command won't be installed. F.b exists because this step was missed for `git-commit` — do not let the tag go out ahead of the formula fix.
 
 ---
 

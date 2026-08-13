@@ -145,6 +145,21 @@ fetch_quiet_or_warn() {
     return 1
 }
 
+# ── Branch helpers ───────────────────────────────────────────
+# Echo the current branch name, or nothing at all on a detached
+# HEAD. `git symbolic-ref` exits non-zero when HEAD isn't a branch,
+# which would abort the caller under `set -e` — callers that only
+# want to *display* the branch use this instead.
+current_branch_or_empty() {
+    git symbolic-ref --short HEAD 2>/dev/null || true
+}
+
+# Return 0 if a local branch ref exists, 1 otherwise. Read-only —
+# safe to call before the user has confirmed anything.
+local_branch_exists() {
+    git show-ref --verify --quiet "refs/heads/$1"
+}
+
 # ── Version printer ──────────────────────────────────────────
 # Usage:
 #   print_version               → "gitbetter v<VERSION>" + homepage
