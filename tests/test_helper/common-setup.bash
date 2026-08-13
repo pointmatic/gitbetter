@@ -14,8 +14,9 @@ _common_setup() {
     GIT_TAG_SH="${REPO_ROOT}/git-tag.sh"
     GIT_PUSH_SH="${REPO_ROOT}/git-push.sh"
     GIT_COMMIT_SH="${REPO_ROOT}/git-commit.sh"
+    GIT_MERGED_SH="${REPO_ROOT}/git-merged.sh"
     GITBETTER_SH="${REPO_ROOT}/gitbetter.sh"
-    export REPO_ROOT GIT_TAG_SH GIT_PUSH_SH GIT_COMMIT_SH GITBETTER_SH
+    export REPO_ROOT GIT_TAG_SH GIT_PUSH_SH GIT_COMMIT_SH GIT_MERGED_SH GITBETTER_SH
 }
 
 # Create an isolated temp working repo and cd into it.

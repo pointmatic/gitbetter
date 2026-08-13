@@ -160,6 +160,51 @@ local_branch_exists() {
     git show-ref --verify --quiet "refs/heads/$1"
 }
 
+# ── Cleanup-tombstone helpers ────────────────────────────────
+# Branches deleted by a gitbetter cleanup flow get an entry in
+# `<git-dir>/gitbetter-deleted-branches` so a later re-create of the
+# same name can warn instead of silently reusing a retired branch.
+# Format per line: "<branch>\t<YYYY-MM-DD>".
+#
+# Call tombstone_init once, after the in-a-repo check, to populate
+# TOMBSTONE_FILE. It stays empty outside a repo, and every helper
+# below no-ops in that case.
+tombstone_init() {
+    local git_dir
+    git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
+    TOMBSTONE_FILE=""
+    if [[ -n "${git_dir}" ]]; then
+        TOMBSTONE_FILE="${git_dir}/gitbetter-deleted-branches"
+    fi
+    return 0
+}
+
+# Echo the most recent tombstone date for $1, or empty if not present.
+tombstone_lookup() {
+    local branch="$1"
+    [[ -z "${TOMBSTONE_FILE:-}" || ! -f "${TOMBSTONE_FILE}" ]] && return 0
+    awk -F '\t' -v b="${branch}" '$1 == b { d = $2 } END { if (d) print d }' \
+        "${TOMBSTONE_FILE}"
+}
+
+# Strip every entry for $1 from the tombstone (a successful re-create
+# clears past entries; a future cleanup writes a fresh one).
+tombstone_remove() {
+    local branch="$1"
+    [[ -z "${TOMBSTONE_FILE:-}" || ! -f "${TOMBSTONE_FILE}" ]] && return 0
+    local tmp
+    tmp="$(mktemp -t gitbetter-tomb.XXXXXX)"
+    awk -F '\t' -v b="${branch}" '$1 != b' "${TOMBSTONE_FILE}" > "${tmp}"
+    mv "${tmp}" "${TOMBSTONE_FILE}"
+}
+
+# Record $1 as deleted today.
+tombstone_record() {
+    local branch="$1"
+    [[ -z "${TOMBSTONE_FILE:-}" ]] && return 0
+    printf '%s\t%s\n' "${branch}" "$(date -u +%Y-%m-%d)" >> "${TOMBSTONE_FILE}"
+}
+
 # ── Version printer ──────────────────────────────────────────
 # Usage:
 #   print_version               → "gitbetter v<VERSION>" + homepage

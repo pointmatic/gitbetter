@@ -107,33 +107,10 @@ if [[ -n "${REPO_ROOT_PATH}" && -f "${REPO_ROOT_PATH}/.project-guide.yml" ]]; th
 fi
 
 # ── Cleanup-Tombstone Path ──────────────────────────────────
-# Branches deleted by gitbetter's cleanup flow get an entry here so
+# Branches deleted by gitbetter's cleanup flow get an entry recorded so
 # we can warn before re-creating a branch with the same name later.
-TOMBSTONE_FILE=""
-GIT_DIR_PATH="$(git rev-parse --git-dir 2>/dev/null || true)"
-if [[ -n "${GIT_DIR_PATH}" ]]; then
-    TOMBSTONE_FILE="${GIT_DIR_PATH}/gitbetter-deleted-branches"
-fi
-
-# Echo the most recent tombstone date for $1, or empty if not present.
-# Format per line: "<branch>\t<YYYY-MM-DD>".
-tombstone_lookup() {
-    local branch="$1"
-    [[ -z "${TOMBSTONE_FILE}" || ! -f "${TOMBSTONE_FILE}" ]] && return 0
-    awk -F '\t' -v b="${branch}" '$1 == b { d = $2 } END { if (d) print d }' \
-        "${TOMBSTONE_FILE}"
-}
-
-# Strip every entry for $1 from the tombstone (a successful re-create
-# clears past entries; a future cleanup writes a fresh one).
-tombstone_remove() {
-    local branch="$1"
-    [[ -z "${TOMBSTONE_FILE}" || ! -f "${TOMBSTONE_FILE}" ]] && return 0
-    local tmp
-    tmp="$(mktemp -t gitbetter-tomb.XXXXXX)"
-    awk -F '\t' -v b="${branch}" '$1 != b' "${TOMBSTONE_FILE}" > "${tmp}"
-    mv "${tmp}" "${TOMBSTONE_FILE}"
-}
+# Helpers live in lib/ui.sh and are shared with git-push / git-merged.
+tombstone_init
 
 # ── Summary Banner ─────────────────────────────────────
 echo ""

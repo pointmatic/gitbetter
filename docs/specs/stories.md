@@ -96,13 +96,13 @@ The branch name takes the same `${M}` highlight the explicit-branch path already
 
 ---
 
-### Story F.c.2: `git-merged` — resume an aborted branch cleanup [Planned]
+### Story F.c.2: `git-merged` — resume an aborted branch cleanup [Done]
 
 Sometimes the developer forgets, or realizes after the fact, that they should not have hit enter on the cleanup prompt. `git-merged` picks up where the prompt aborted: switch to main, pull the merged code, delete the local branch.
 
 This is the same sequence `git-push` runs behind its `Merge complete? Clean up (switch to main, pull, delete branch)?` prompt (`git-push.sh:398-412`), lifted into a standalone command so it can be run later.
 
-**Proposed interface** (developer to confirm before implementation begins):
+**Interface** (confirmed as proposed):
 
 ```
 git-merged [branch_name]        # defaults to the current branch
@@ -112,16 +112,20 @@ git-merged --help | --version
 - Refuses to run when the resolved branch is `main` (nothing to clean up).
 - Confirmation gate showing exactly what will happen before any git runs.
 - Runs `git switch main` → `git fetch --prune` → `git pull --ff-only` → `git branch -D <branch>`, then appends the tombstone entry to `.git/gitbetter-deleted-branches` the same way `git-push` does.
-- **Open question:** verify the PR actually merged first, via `gh pr view <branch> --json state -q .state`? That is the deferred item already sitting in this file's Future section (Story D.f out-of-scope). Options: pull it in here as an advisory check when `gh` is present, or keep the command dumb and rely on the confirmation gate.
+- **Resolved:** the `gh pr view` merge check stays deferred in the Future section, as it has been since Story D.f. `git-merged` does not verify the merge; the confirmation gate warns that `-D` discards anything that never landed on main.
 
-- [ ] `git-merged.sh` — copyright/SPDX header, `set -euo pipefail`, sources `lib/ui.sh` via the `SCRIPT_DIR` + `pwd -P` pattern
-- [ ] Meta flags `--help` / `--version` handled before any git work, matching `git-commit.sh:56-60`
-- [ ] Cleanup sequence + tombstone write, reusing `git-push.sh`'s behavior exactly
-- [ ] `main`-branch guard and clean abort path (`confirm` vs `ask_yn` — see `project-essentials.md`)
-- [ ] `gitbetter.sh`: add `git-merged` to the `Commands:` block and the "Run \`…\` --help" line
-- [ ] `tests/git-merged.bats` — new test file following the existing bats layout
-- [ ] shellcheck + `bats tests/` pass
-- [ ] No version bump — bundled into v1.8.0 (see F.c.3)
+- [x] `git-merged.sh` — copyright/SPDX header, `set -euo pipefail`, sources `lib/ui.sh` via the `SCRIPT_DIR` + `pwd -P` pattern
+- [x] Meta flags `--help` / `--version` handled before any git work, matching `git-commit.sh:56-60`
+- [x] Cleanup sequence + tombstone write, reusing `git-push.sh`'s behavior exactly
+- [x] `main`-branch guard and clean abort path (`confirm` vs `ask_yn` — see `project-essentials.md`)
+- [x] `gitbetter.sh`: add `git-merged` to the `Commands:` block and the "Run \`…\` --help" line
+- [x] `tests/git-merged.bats` — new test file following the existing bats layout
+- [x] shellcheck + `bats tests/` pass
+- [x] No version bump — bundled into v1.8.0 (see F.c.3)
+
+**Implementation notes.** The tombstone helpers moved from duplicated copies in `git-push.sh` and `git-commit.sh` into `lib/ui.sh` (`tombstone_init`, `tombstone_lookup`, `tombstone_remove`, `tombstone_record`) — a third copy for `git-merged` would have violated the "helpers live in `lib/ui.sh` only" rule in `project-essentials.md`. Both commands now call `tombstone_init` and `git-push` records via `tombstone_record`; behavior is unchanged and the existing tombstone tests cover it.
+
+Guards beyond the story text: an unknown branch name and a detached HEAD with no argument both fail before any git mutation. Cleanup targets `main` by name, matching `git-push.sh`'s existing hardcoded assumption.
 
 ---
 

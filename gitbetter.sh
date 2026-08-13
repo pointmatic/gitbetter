@@ -28,10 +28,11 @@ Usage:
 Commands:
   git-push      Stage, commit, push, and optionally clean up a branch
   git-commit    Same as git-push, but never pushes (saves CI minutes)
+  git-merged    Clean up a merged branch: switch to main, pull, delete
   git-tag       Validate a semver tag, create it, and push to origin
 
-Run \`git-push --help\`, \`git-commit --help\`, or \`git-tag --help\`
-for command-specific usage.
+Run \`git-push --help\`, \`git-commit --help\`, \`git-merged --help\`,
+or \`git-tag --help\` for command-specific usage.
 
 Homepage: ${GITBETTER_HOMEPAGE}
 EOF

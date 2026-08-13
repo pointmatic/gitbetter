@@ -25,6 +25,7 @@ teardown() {
     [[ "${output}" == *"Commands:"* ]]
     [[ "${output}" == *"git-push"* ]]
     [[ "${output}" == *"git-commit"* ]]
+    [[ "${output}" == *"git-merged"* ]]
     [[ "${output}" == *"git-tag"* ]]
     [[ "${output}" == *"Homepage:"* ]]
 }
