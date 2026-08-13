@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-Streamline repetitive git workflows — commit, push, tag, and clean up — into single, interactive commands.
+Streamline repetitive git workflows — commit, push, tag, and clean up merged branches — into single, interactive commands.
 
 ## Install
 
@@ -25,6 +25,7 @@ Every command supports `--help` and `--version`:
 ```bash
 git-push --help
 git-commit --help
+git-merged --help
 git-tag --version
 ```
 
@@ -70,6 +71,19 @@ git-commit "wip" feature-xyz --keep        # interface parity with git-push
 
 The remote divergence check still runs, but is advisory only ("Commit anyway?"). There is no push-rejection recovery menu (nothing is pushed) and no branch cleanup prompt (cleanup requires a pushed, merged branch).
 
+### git-merged
+
+Clean up a merged branch: switch to `main`, pull, and delete the branch.
+
+```bash
+git-merged                  # clean up the branch you're on
+git-merged feature-xyz      # clean up a branch from anywhere
+```
+
+This is the same cleanup `git-push` offers behind its *"Merge complete?"* prompt, available as a standalone command — for when you declined that prompt, or when the PR merged long after your last push. It runs `git switch main`, `git fetch --prune`, `git pull --ff-only`, and `git branch -D <branch>`, and records the same tombstone entry, so a later `git-push "msg" feature-xyz` still warns you before reusing the retired name.
+
+`git-merged` does **not** verify that the branch was actually merged — it deletes the local branch with `-D` after a single confirmation. The prompt says so. Anything on the branch that never landed on `main` is gone.
+
 ### git-tag
 
 Validate a semver tag, show the latest tag for context, and push to origin.
@@ -96,7 +110,7 @@ Use `--prefix NAME` in monorepos or multi-artifact projects to namespace tags by
 Run the test suite locally:
 
 ```bash
-shellcheck gitbetter.sh git-push.sh git-commit.sh git-tag.sh lib/ui.sh
+shellcheck gitbetter.sh git-push.sh git-commit.sh git-merged.sh git-tag.sh lib/ui.sh
 bats tests/
 ```
 

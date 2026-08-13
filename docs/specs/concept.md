@@ -36,7 +36,7 @@ Solo developers and small-team contributors who use git from the terminal daily,
 `gitbetter` is a Bash project to streamline repetitive git workflows — commit, push, tag, and branch clean up — into single, interactive commands. 
 
 ### Solution Statement
-gitbetter provides a set of Homebrew-installable Bash scripts (`git-push`, `git-commit`, `git-tag`) that wrap multi-step git workflows into single commands with built-in confirmation gates, colorful status output, and smart defaults. Each command previews every action before executing, supports abort at any step, and handles edge cases (pre-commit hook dirty trees, force-push safety, semver validation) so the developer stays in control without memorizing recipes.
+gitbetter provides a set of Homebrew-installable Bash scripts (`git-push`, `git-commit`, `git-merged`, `git-tag`) that wrap multi-step git workflows into single commands with built-in confirmation gates, colorful status output, and smart defaults. Each command previews every action before executing, supports abort at any step, and handles edge cases (pre-commit hook dirty trees, force-push safety, semver validation) so the developer stays in control without memorizing recipes.
 
 ### Goals
 - **Reduce push cycle to one command** — `git-push` covers stage → commit → push → branch cleanup in a single interactive flow, matching the "time saved" value criterion.
@@ -49,6 +49,7 @@ gitbetter provides a set of Homebrew-installable Bash scripts (`git-push`, `git-
 **In scope:**
 - `git-push` — interactive stage/commit/push with amend support, pre-commit hook recovery, and branch-PR cleanup
 - `git-commit` — identical to `git-push` but never pushes; economizes CI minutes by keeping commits local until a batched push
+- `git-merged` — standalone post-merge branch cleanup (switch to main, pull, delete the branch) for when `git-push`'s cleanup prompt was declined
 - `git-tag` — semver-validated tagging with latest-tag display and push to origin
 - Homebrew tap distribution (`pointmatic/tap`) with formula auto-bump on tag push
 - CI/CD via GitHub Actions (tests on push/PR, formula update on tag)
@@ -84,6 +85,7 @@ gitbetter provides a set of Homebrew-installable Bash scripts (`git-push`, `git-
 
 **Branch-PR cleanup friction**:
   - `git-push` offers an integrated post-push flow: wait for CI, then switch to main, fetch/prune, pull, and delete the feature branch — all confirmed step by step
+  - `git-merged` runs that same cleanup on demand, so declining the prompt (or merging the PR days later) doesn't mean falling back to the manual sequence
 
 **Semver tag mistakes**:
   - `git-tag` validates the tag format upfront, displays the most recent tag (sorted numerically, not lexicographically), and asks for confirmation before pushing — preventing duplicates, typos, and misordered versions

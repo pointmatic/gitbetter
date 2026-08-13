@@ -129,20 +129,21 @@ Guards beyond the story text: an unknown branch name and a detached HEAD with no
 
 ---
 
-### Story F.c.3: v1.8.0 Documentation, version bump, and release [Planned]
+### Story F.c.3: v1.8.0 Documentation, version bump, and release [Done]
 
 Ships the F-1 bundle. Every doc that enumerates the command set (`git-push` / `git-commit` / `git-tag`) needs `git-merged` added — the same enumeration F.a had to chase, plus the banner-wording change from F.c.1.
 
-- [ ] Bump version 1.7.1 → 1.8.0: `GITBETTER_VERSION` in `lib/ui.sh` + `--version` assertions in all `tests/*.bats`
-- [ ] `CHANGELOG.md`: `## [1.8.0]` entry covering F.c.1 + F.c.2
-- [ ] `README.md` (tagline, commands overview, new `git-merged` section, dev shellcheck list)
-- [ ] `docs/specs/features.md` (Core Requirements list, Inputs tables, new FR for `git-merged`, FR-9 command lists, Acceptance Criteria)
-- [ ] `docs/specs/tech-spec.md` (repo layout, meta-flag section, new `git-merged.sh` section, command table, Shared Flags, test layout, Homebrew formula snippet)
-- [ ] `docs/specs/concept.md` (solution statement + in-scope list)
-- [ ] `docs/specs/project-essentials.md` (command-script lists in the `lib/ui.sh` and `.sh`-extension sections)
-- [ ] `.github/workflows/ci.yml` (shellcheck file list — config, not a doc, but the same enumeration)
-- [ ] shellcheck + `bats tests/` pass
-- [ ] Commit, tag `v1.8.0`, push tag → approve auto-bump PR on `homebrew-tap`
+- [x] Bump version 1.7.1 → 1.8.0: `GITBETTER_VERSION` in `lib/ui.sh` + `--version` assertions in all `tests/*.bats`
+- [x] `CHANGELOG.md`: `## [1.8.0]` entry covering F.c.1 + F.c.2
+- [x] `README.md` (tagline, commands overview, new `git-merged` section, dev shellcheck list)
+- [x] `docs/specs/features.md` (Core Requirements list, Inputs tables, new FR-5c for `git-merged`, FR-9 command lists, Acceptance Criteria)
+- [x] `docs/specs/tech-spec.md` (repo layout, meta-flag section, new `git-merged.sh` section, command table, Shared Flags, test layout, Homebrew formula snippet)
+- [x] `docs/specs/concept.md` (solution statement + in-scope list)
+- [x] `docs/specs/project-essentials.md` (command-script lists in the `lib/ui.sh` and `.sh`-extension sections)
+- [x] `.github/workflows/ci.yml` (shellcheck file list — config, not a doc, but the same enumeration)
+- [x] `docs/specs/env-dependencies-repo_gitbetter.md` — not in the original list; its three shellcheck invocations were already stale from F.a (missing `git-commit.sh`) and now list all five scripts
+- [x] shellcheck + `bats tests/` pass
+- [ ] Commit, tag `v1.8.0`, push tag → approve auto-bump PR on `homebrew-tap` — **developer's step**
   - **Out of repo:** the Homebrew formula in `pointmatic/homebrew-tap` must add `git-merged.sh` + a `bin/git-merged` wrapper at release time, or the new command won't be installed. F.b exists because this step was missed for `git-commit` — do not let the tag go out ahead of the formula fix.
 
 ---

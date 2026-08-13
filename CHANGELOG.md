@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] — 2026-08-12
+
+Branch management: the summary banner now names the branch you're actually on, and merged branches can be cleaned up after the fact with the new `git-merged` command.
+
+### Added
+
+- **`git-merged` — clean up a merged branch.** Switches to `main`, fetches with `--prune`, pulls `--ff-only`, and deletes the branch, recording the same tombstone entry `git-push` writes. This is the cleanup `git-push` offers behind its *"Merge complete?"* prompt, lifted into a standalone command for when that prompt was declined or the PR merged long after the last push. Takes an optional branch name (`git-merged feature-xyz`), defaulting to the current branch; refuses to run against `main`, an unknown branch, or a detached HEAD. It does not verify that the branch merged — the confirmation prompt warns that `-D` discards anything that never landed on `main`.
+
+### Changed
+
+- **The summary banner names the current branch.** `git-push` and `git-commit` previously printed a bare `Branch:   (current branch — direct push)` when invoked without a branch argument. The branch name now appears alongside the suffix, so working on a protected or PR-only branch is visible before you commit rather than after the push is rejected.
+- **New branches are labeled as new in the banner.** When the named branch has no local ref yet, the banner reads `(new branch → PR workflow)` / `(new branch workflow)` instead of implying the branch already exists. Previously the only "this is new" signal came several prompts later, at the switch step.
+- **Detached HEAD degrades instead of erroring.** The banner shows `(detached HEAD)` rather than aborting on `git symbolic-ref`'s non-zero exit under `set -e`.
+
+### Internal
+
+- Cleanup-tombstone helpers (`tombstone_init`, `tombstone_lookup`, `tombstone_remove`, `tombstone_record`) and two branch helpers (`current_branch_or_empty`, `local_branch_exists`) moved into `lib/ui.sh`, replacing duplicated copies in `git-push.sh` and `git-commit.sh`. All three commands now share one implementation and one tombstone file.
+
 ## [1.7.1] — 2026-08-03
 
 Packaging re-release. No functional code changes.

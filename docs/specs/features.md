@@ -15,6 +15,7 @@ Provide a set of Homebrew-installable Bash scripts that streamline repetitive gi
 - `gitbetter` — umbrella info command that lists all gitbetter commands, with `--help` (default) and `--version` flags
 - `git-push` — interactive stage → commit → push with amend support, pre-commit hook recovery, and branch-PR cleanup
 - `git-commit` — identical to `git-push` (same flags/params/flow) but never pushes; economizes GitHub Actions minutes by keeping commits local until a batched `git-push`
+- `git-merged` — standalone post-merge branch cleanup: switch to main, pull, delete the branch, for when `git-push`'s cleanup prompt was declined
 - `git-tag` — semver-validated tagging with latest-tag display and push to origin
 - Every command supports `--help` (full usage + examples) and `--version` (unified gitbetter version + homepage URL)
 - Homebrew tap distribution via `pointmatic/tap`
@@ -42,7 +43,7 @@ Provide a set of Homebrew-installable Bash scripts that streamline repetitive gi
 ### Usability Requirements
 
 - CLI tool for terminal-savvy developers
-- Each command is a Bash script invoked as `git-push`, `git-commit`, or `git-tag` (leveraging git's subcommand discovery via PATH)
+- Each command is a Bash script invoked as `git-push`, `git-commit`, `git-merged`, or `git-tag` (leveraging git's subcommand discovery via PATH)
 - Command scripts source shared UI helpers (colors, symbols, prompts, banners) from `lib/ui.sh` so every command has identical look-and-feel
 - Interactive prompts use `[Y/n]` (default yes) for expected actions and `[y/N]` (default no) for optional/destructive actions
 - Any step can be aborted cleanly by answering "n"
@@ -96,6 +97,14 @@ Identical arguments to `git-push` (`"commit message"`, `[branch_name]`, `--amend
 | `--help` | No | Same meta-flag behavior as `git-push`. |
 | `--version` | No | Flag. Print `gitbetter git-commit v<VERSION>` and the homepage URL; exit 0. |
 
+### `git-merged`
+
+| Argument | Required | Description |
+|---|---|---|
+| `[branch_name]` | No | Branch to clean up (first positional arg). Defaults to the current branch. Must be an existing local branch other than `main`. |
+| `--help` | No | Same meta-flag behavior as `git-push`. |
+| `--version` | No | Flag. Print `gitbetter git-merged v<VERSION>` and the homepage URL; exit 0. |
+
 ### `gitbetter`
 
 | Argument | Required | Description |
@@ -103,7 +112,7 @@ Identical arguments to `git-push` (`"commit message"`, `[branch_name]`, `--amend
 | `--help` | No | Flag. Print umbrella help (description, list of commands, pointer to per-command help, homepage). Exit 0. Also the default behavior when no arguments are passed. |
 | `--version` | No | Flag. Print `gitbetter v<VERSION>` and the homepage URL; exit 0. |
 
-`gitbetter` takes no positional arguments and does **not** dispatch to subcommands. Users invoke `git-push` / `git-commit` / `git-tag` directly; `gitbetter` exists solely for discoverability, help, and version reporting.
+`gitbetter` takes no positional arguments and does **not** dispatch to subcommands. Users invoke `git-push` / `git-commit` / `git-merged` / `git-tag` directly; `gitbetter` exists solely for discoverability, help, and version reporting.
 
 ---
 
@@ -112,7 +121,7 @@ Identical arguments to `git-push` (`"commit message"`, `[branch_name]`, `--amend
 All output is to the terminal via colored ANSI text. No files are written. The output structure for every command follows a consistent pattern:
 
 1. **Rounded-box header** — command title displayed in a bordered box
-2. **Context line** — the most recent related item (last commit for `git-push`/`git-commit`, latest tag for `git-tag`)
+2. **Context line** — the most recent related item (last commit for `git-push`/`git-commit`/`git-merged`, latest tag for `git-tag`)
 3. **Step banners** — each phase of the workflow is introduced with a labeled banner
 4. **Command echo** — every git command shown as dimmed `$ git ...` before execution
 5. **Confirmation prompts** — `[Y/n]` or `[y/N]` prompts before each action
@@ -130,7 +139,7 @@ On failure, a red `✘` error message is printed and the script exits with a non
 All gitbetter commands must follow a shared interactive flow pattern.
 
 **Behavior:**
-1. Print a rounded-box header containing the command name (e.g., `git-push`, `git-commit`, `git-tag`).
+1. Print a rounded-box header containing the command name (e.g., `git-push`, `git-commit`, `git-merged`, `git-tag`).
 2. Display the most recent related context (last commit for push/commit, latest tag for tag).
 3. Validate all input parameters before performing any git operations. Exit with a clear error if validation fails.
 4. Execute the workflow steps, each preceded by a labeled banner and confirmation prompt.
@@ -151,7 +160,7 @@ Stage all changes, commit, and push to the current branch in one interactive com
 1. Verify the working directory is inside a git repository.
 2. Parse arguments: commit message (required), optional `--amend` flag, optional branch name.
 3. Sanitize the commit message (strip backticks, convert `"` to `'`). Fail if empty after sanitization.
-4. Display the summary banner: message, mode (amend or normal), target branch.
+4. Display the summary banner: message, mode (amend or normal), target branch. The branch line always names a branch — the current branch when no branch argument was given, otherwise the named one — followed by a dimmed qualifier: `(current branch — direct push)`, `(branch → PR workflow)` when the named branch already exists locally, or `(new branch → PR workflow)` when it does not. `git-commit` uses the same shape with its own qualifiers (`(current branch)`, `(branch workflow)`, `(new branch workflow)`). On a detached HEAD the branch line degrades to `(detached HEAD)` rather than erroring. The new-branch check is display-only and does not affect the switch/create logic or the resurrection guard in FR-5.
 5. Show the last commit for context.
 6. Confirm with the user before proceeding.
 7. Show `git status --short` and confirm staging. When `.project-guide.yml` exists at the repo root, this display threads the project-guide exclusion pathspec, so users see exactly the set of changes that will be staged — `docs/project-guide/` entries are hidden — and a one-line `Excluding ...` `info` line appears above the status output so the filtering is explicit.
@@ -232,6 +241,26 @@ Identical to the `git-push` flow (FR-2 through FR-4, plus the branch switch/crea
 - Remote ahead → advisory warn + "Commit anyway?" prompt (default no = abort), same as FR-2's gate but without push implications.
 - On a non-main branch → no Actions/Compare URLs and no cleanup prompt; a keep note is shown instead.
 
+### FR-5c: git-merged — Standalone Post-Merge Cleanup
+
+The cleanup sequence FR-5 offers behind `git-push`'s "Merge complete?" prompt, available as its own command — for when that prompt was declined, or when the PR merged well after the last push.
+
+**Behavior:**
+1. Verify the working directory is inside a git repository.
+2. Resolve the target branch: the positional argument if given, otherwise the current branch.
+3. Validate before any git mutation — refuse when the target is `main`, when no local branch of that name exists, or when no argument was given and HEAD is detached.
+4. Print the summary banner naming the branch, the sequence that will run, and a warning that deletion uses `-D`.
+5. Single `[Y/n]` confirmation gate. Declining exits 0 with the repo untouched.
+6. Run `git switch main` → `git fetch --prune` → `git pull --ff-only` → `git branch -D <branch>`, echoing each command.
+7. Record the deleted branch in the cleanup tombstone (FR-5), so a later re-create of the same name warns.
+
+**Out of scope:** `git-merged` does not verify that the branch actually merged. Auto-detecting merge status via `gh pr view` remains deferred (see `stories.md` Future). The confirmation gate is the safeguard.
+
+**Edge Cases:**
+- Already on `main` with a branch argument → the `git switch main` is a no-op; cleanup proceeds normally.
+- Unmerged commits on the branch → `-D` deletes anyway, as warned at the gate.
+- No remote configured → `git fetch` / `git pull` fail and the command stops with git's own error before the branch is deleted.
+
 ### FR-6: git-tag — Semver Tag Validation and Push
 
 Validate a semver tag, show context, and push it to origin.
@@ -275,8 +304,8 @@ Install gitbetter commands via Homebrew.
 
 **Behavior:**
 1. Users install with `brew install pointmatic/tap/gitbetter`.
-2. Installation places `gitbetter`, `git-push`, `git-commit`, and `git-tag` command wrappers on the user's PATH and installs the command scripts plus `lib/ui.sh` into Homebrew's `libexec` (internal) location. Command wrappers exec the real scripts so `lib/ui.sh` resolves relative to the script's install directory.
-3. Git automatically discovers `git-push`, `git-commit`, and `git-tag` as subcommands (e.g., `git push` vs `git-push` — the hyphenated versions are separate commands, not overrides). `gitbetter` is invoked directly, not as a git subcommand.
+2. Installation places `gitbetter`, `git-push`, `git-commit`, `git-merged`, and `git-tag` command wrappers on the user's PATH and installs the command scripts plus `lib/ui.sh` into Homebrew's `libexec` (internal) location. Command wrappers exec the real scripts so `lib/ui.sh` resolves relative to the script's install directory.
+3. Git automatically discovers `git-push`, `git-commit`, `git-merged`, and `git-tag` as subcommands (e.g., `git push` vs `git-push` — the hyphenated versions are separate commands, not overrides). `gitbetter` is invoked directly, not as a git subcommand.
 
 **Edge Cases:**
 - User has a conflicting `git-push` on PATH → Homebrew-installed version takes precedence based on PATH ordering; user is responsible for resolving conflicts.
@@ -284,18 +313,18 @@ Install gitbetter commands via Homebrew.
 
 ### FR-9: `--help` and `--version` Meta Flags
 
-Every gitbetter command (`gitbetter`, `git-push`, `git-commit`, `git-tag`) supports `--help` and `--version` flags with consistent behavior.
+Every gitbetter command (`gitbetter`, `git-push`, `git-commit`, `git-merged`, `git-tag`) supports `--help` and `--version` flags with consistent behavior.
 
 **Behavior:**
 1. `--help` and `--version` are checked **before** any git-repository validation, semver validation, or message sanitization — they work outside a git repo and with invalid arguments.
 2. Either flag short-circuits all other processing: print the output and exit 0.
 3. `--version` output format is unified across all commands:
    - `gitbetter v<VERSION>` (for `gitbetter`)
-   - `gitbetter <command-name> v<VERSION>` (for `git-push`, `git-commit`, `git-tag`)
+   - `gitbetter <command-name> v<VERSION>` (for `git-push`, `git-commit`, `git-merged`, `git-tag`)
    - Followed on the next line by the homepage URL: `https://github.com/pointmatic/gitbetter`
 4. `--help` output is per-command and includes: short description, usage lines (including the `--help` and `--version` invocations), options table, examples, and a `Homepage:` footer line.
-5. The version number is defined once (in `lib/ui.sh` as `GITBETTER_VERSION`) and is shared by all four commands.
-6. For `gitbetter` only, running with no arguments is equivalent to `--help` (exit 0). For `git-push`, `git-commit`, and `git-tag`, running with no arguments still prints a terse usage message and exits 1 (unchanged).
+5. The version number is defined once (in `lib/ui.sh` as `GITBETTER_VERSION`) and is shared by all five commands.
+6. For `gitbetter` only, running with no arguments is equivalent to `--help` (exit 0). For `git-push`, `git-commit`, and `git-tag`, running with no arguments still prints a terse usage message and exits 1 (unchanged). `git-merged` with no arguments is a valid invocation — it targets the current branch.
 
 **Edge Cases:**
 - Both `--help` and `--version` passed together → whichever appears first wins.
@@ -345,12 +374,15 @@ N/A — interactive terminal scripts with negligible overhead beyond the underly
 - [ ] `git-push "message" branch_name` switches/creates the branch and offers PR cleanup.
 - [ ] `git-commit "message"` completes the stage → commit flow locally and never invokes `git push`.
 - [ ] `git-commit` accepts the same flags/params as `git-push` (`--amend`, `--keep`/`-k`, `"message" [branch]`).
+- [ ] `git-push` and `git-commit` name the current branch in the summary banner, and label a not-yet-existing named branch as new.
+- [ ] `git-merged` cleans up the current branch (or a named one) and refuses on `main`, an unknown branch, or a detached HEAD with no argument.
+- [ ] A branch deleted by `git-merged` is tombstoned, so a later `git-push "msg" <same-name>` warns before re-creating it.
 - [ ] Pre-commit hook dirty-tree detection works and fold-in amend is functional.
 - [ ] `git-tag v1.0.0` validates semver, shows latest tag, creates and pushes the tag.
 - [ ] `git-tag` rejects invalid formats (`1.0.0`, `v1.0`, `vabc`, duplicate tags).
 - [ ] All commands follow the shared UX pattern (header box, context, validation, proof, footer box).
-- [ ] `gitbetter`, `gitbetter --help`, `git-push --help`, `git-commit --help`, `git-tag --help` all print usage and exit 0.
-- [ ] `gitbetter --version`, `git-push --version`, `git-commit --version`, `git-tag --version` all print a unified `v<VERSION>` plus the homepage URL and exit 0, working outside a git repo.
+- [ ] `gitbetter`, `gitbetter --help`, `git-push --help`, `git-commit --help`, `git-merged --help`, `git-tag --help` all print usage and exit 0.
+- [ ] `gitbetter --version`, `git-push --version`, `git-commit --version`, `git-merged --version`, `git-tag --version` all print a unified `v<VERSION>` plus the homepage URL and exit 0, working outside a git repo.
 - [ ] All scripts pass `shellcheck` with no warnings.
 - [ ] CI runs on push/PR and formula update triggers on `v*` tag push.
-- [ ] `brew install pointmatic/tap/gitbetter` installs all four commands (`gitbetter`, `git-push`, `git-commit`, `git-tag`) and they are discoverable on PATH.
+- [ ] `brew install pointmatic/tap/gitbetter` installs all five commands (`gitbetter`, `git-push`, `git-commit`, `git-merged`, `git-tag`) and they are discoverable on PATH.

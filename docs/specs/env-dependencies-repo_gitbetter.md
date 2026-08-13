@@ -210,7 +210,7 @@ completeness but is a runtime artifact of the test harness, not a provisioned en
   pin the helper-lib commit SHAs (or use the action's pinned versions) for reproducibility.
 - **How to run the tests this env owns:**
   ```bash
-  shellcheck gitbetter.sh git-push.sh git-tag.sh lib/ui.sh   # static analysis
+  shellcheck gitbetter.sh git-push.sh git-commit.sh git-merged.sh git-tag.sh lib/ui.sh   # static analysis
   bats tests/                                                # all unit + integration tests
   ```
 - **Verification (smoke test):**
@@ -250,7 +250,7 @@ completeness but is a runtime artifact of the test harness, not a provisioned en
 
 | Test category | Tooling | Owning environment | Covered? | Notes |
 |---------------|---------|--------------------|----------|-------|
-| Static analysis / lint | `shellcheck` | `testenv` | yes | `gitbetter.sh git-push.sh git-tag.sh lib/ui.sh` |
+| Static analysis / lint | `shellcheck` | `testenv` | yes | `gitbetter.sh git-push.sh git-commit.sh git-merged.sh git-tag.sh lib/ui.sh` |
 | Unit tests | `bats` | `testenv` | yes | `tests/ui.bats`, `tests/gitbetter.bats`, arg-parsing/validation tests |
 | Integration tests | `bats` + `sandbox` | `testenv` (runs in `sandbox`) | yes | `tests/git-push.bats`, `tests/git-tag.bats` (temp repos + bare remotes, hooks, force-push) |
 | Formatting | `shfmt` | — | N-A | Not currently adopted; `shfmt` not installed. Optional future addition. |
@@ -283,7 +283,7 @@ git clone https://github.com/bats-core/bats-assert.git  tests/test_helper/bats-a
 bats --version && shellcheck --version
 
 # 4. Run the suite
-shellcheck gitbetter.sh git-push.sh git-tag.sh lib/ui.sh
+shellcheck gitbetter.sh git-push.sh git-commit.sh git-merged.sh git-tag.sh lib/ui.sh
 bats tests/
 ```
 
