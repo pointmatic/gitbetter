@@ -93,11 +93,15 @@ git-tag v1.0.0              # validate, create, and push tag
 git-tag v1.0.0 main         # push tag to specific branch
 git-tag v2.1.1 --prefix npm # create and push npm-v2.1.1
 git-tag v1.0.0 main --prefix ios
+git-tag --delete v1.0.0     # delete the tag locally and on origin
+git-tag --delete v2.1.1 --prefix npm
 ```
 
 Tags are validated against `vX.Y.Z` format. The most recent tag is displayed (sorted numerically, not lexicographically) so you always know where you are. Before creating the tag, `git-tag` probes `origin` and refuses to proceed if the tag already exists remotely — no silent overwrites.
 
 Use `--prefix NAME` in monorepos or multi-artifact projects to namespace tags by component (e.g., `npm-v2.1.1`, `ios-v1.0.0`, `backend-v3.2.0`). The separator is always `-`; the prefix value must match `[a-zA-Z0-9][a-zA-Z0-9._-]*`. When `--prefix` is set, the "Latest" display filters to the same prefix family so you see relevant version history only.
+
+Use `--delete` to remove a tag that went out by mistake. `git-tag` looks for the tag locally and on `origin`, reports where it found it, and asks before deleting — the prompt defaults to **no**. Whatever exists is deleted: both copies, or just the one. The remote tag goes first, so if `origin` rejects the deletion your local tag is still there and you can re-run. If `origin` can't be reached, the report says the remote could not be checked (rather than "not found") and only the local tag is offered. `--delete` works with `--prefix` and takes no branch name.
 
 ## Requirements
 

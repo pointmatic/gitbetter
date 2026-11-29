@@ -143,8 +143,59 @@ Ships the F-1 bundle. Every doc that enumerates the command set (`git-push` / `g
 - [x] `.github/workflows/ci.yml` (shellcheck file list — config, not a doc, but the same enumeration)
 - [x] `docs/specs/env-dependencies-repo_gitbetter.md` — not in the original list; its three shellcheck invocations were already stale from F.a (missing `git-commit.sh`) and now list all five scripts
 - [x] shellcheck + `bats tests/` pass
-- [ ] Commit, tag `v1.8.0`, push tag → approve auto-bump PR on `homebrew-tap` — **developer's step**
+- [x] Commit, tag `v1.8.0`, push tag → approve auto-bump PR on `homebrew-tap` — **developer's step**
   - **Out of repo:** the Homebrew formula in `pointmatic/homebrew-tap` must add `git-merged.sh` + a `bin/git-merged` wrapper at release time, or the new command won't be installed. F.b exists because this step was missed for `git-commit` — do not let the tag go out ahead of the formula fix.
+
+---
+
+### Story F.c.4: v1.9.0 Local and remote tag deletion with `--delete` flag [Done]
+
+A tag pushed by mistake (wrong commit, wrong version, tag ahead of a formula fix) currently has to be removed by hand with two separate git commands. `git-tag --delete <version>` does it in one guarded step: look for the tag locally and on `origin`, report what was found, and — on approval — delete it wherever it exists.
+
+> **Own release.** Sub-numbered under F.c for sequence proximity only; the v1.8.0 bundle closed at F.c.3. This story owns its own bump (minor — new flag).
+
+**Interface:**
+
+```
+git-tag --delete vX.Y.Z [--prefix NAME]
+```
+
+- Same tag validation as create mode: semver format (`git-tag.sh:93-99`), `--prefix` validation and `FULL_TAG` derivation (`git-tag.sh:83-106`). `--delete` and `--prefix` may appear in either order.
+- `--delete` takes no `branch_name` — a second positional argument is an error.
+- **Check** (read-only): local via `git tag -l`, remote via `git ls-remote --tags origin "refs/tags/<tag>"` — the same probes create mode uses (`git-tag.sh:113`, `git-tag.sh:123`).
+- **Report:** banner lists the tag with one line each for local and remote: found (with short commit hash) or not found.
+- **Nothing found:** when the tag exists in neither place, say so and exit 0 without prompting.
+- **Approve:** the prompt names exactly what will be deleted (`local and remote` / `local only` / `remote only`). Default is **no** — use `ask_yn`, not `confirm`; declining exits 0 with nothing changed (see `project-essentials.md` on the two prompts).
+- **Delete:** remote first (`git push origin --delete "refs/tags/<tag>"`), then local (`git tag -d`). If the remote deletion fails, the local tag is left in place so the state is still consistent and the command can be re-run. The full `refs/tags/` path keeps a same-named branch from being touched. No `--force` anywhere.
+- **Remote unknown is not "not found".** Create mode treats an unreachable `origin` as non-fatal; for deletion, reporting "not on remote" when the probe actually failed would be misleading. Distinguish three remote states — found / not found / could not check (no `origin`, or `ls-remote` failed) — and in the last case report it as such and offer the local deletion only.
+
+**Tasks**
+
+- [x] `git-tag.sh`: parse `--delete`; reject a `branch_name` in delete mode; share tag/prefix validation with create mode
+- [x] Existence checks: local, and remote with the three-state result (found / not found / could not check)
+- [x] Report banner: tag name plus local and remote findings
+- [x] Nothing-found path: message, exit 0, no prompt
+- [x] Approval gate via `ask_yn` (default no), wording matched to what was found; clean exit on decline
+- [x] Deletion: remote first, then local; local tag kept when the remote deletion fails
+- [x] `print_help`: usage line, `--delete` option, and an example
+- [x] `tests/git-tag.bats`: found in both / local only / remote only / neither; decline leaves both intact; `--prefix` composes; `branch_name` rejected; invalid semver rejected; unreachable remote reported as "could not check"; remote-delete failure keeps the local tag
+- [x] Bump version 1.8.0 → 1.9.0: `GITBETTER_VERSION` in `lib/ui.sh` + `--version` assertions in all `tests/*.bats`
+- [x] `CHANGELOG.md`: `## [1.9.0]` entry
+- [x] `README.md` (`git-tag` section: usage, flag, example)
+- [x] `docs/specs/features.md` (`git-tag` Inputs table, functional requirement for deletion, Acceptance Criteria)
+- [x] `docs/specs/tech-spec.md` (`git-tag.sh` section, flag tables)
+- [x] `gitbetter.sh`: `git-tag` line in the `Commands:` block, if its description no longer covers the command
+- [x] shellcheck + `bats tests/` pass
+- [ ] Commit, tag `v1.9.0`, push tag → approve auto-bump PR on `homebrew-tap` — **developer's step**
+  - No formula change needed: no new script or wrapper, unlike F.a and F.c.2.
+
+**Implementation notes.** Delete mode is a self-contained block in `git-tag.sh` that runs after the shared validation and exits before create mode's duplicate checks. The report adds a fourth line, `Delete:   <scope>`, because `read -p` prints its prompt only on a terminal — the scope has to be visible (and testable) outside the prompt text. When the remote could not be checked and the tag is not local either, the command exits 0 saying the remote was not checked, rather than "exists neither locally nor on origin". A failed remote deletion exits 1. `features.md` gained FR-6b; its `git-tag` Inputs table still has no `--prefix` row (stale since E.c, left as found).
+
+**Out of scope**
+
+- Deleting several tags in one invocation, or by pattern.
+- Deleting the GitHub Release attached to a tag (would need `gh`).
+- Remotes other than `origin`.
 
 ---
 

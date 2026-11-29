@@ -16,7 +16,7 @@ Provide a set of Homebrew-installable Bash scripts that streamline repetitive gi
 - `git-push` — interactive stage → commit → push with amend support, pre-commit hook recovery, and branch-PR cleanup
 - `git-commit` — identical to `git-push` (same flags/params/flow) but never pushes; economizes GitHub Actions minutes by keeping commits local until a batched `git-push`
 - `git-merged` — standalone post-merge branch cleanup: switch to main, pull, delete the branch, for when `git-push`'s cleanup prompt was declined
-- `git-tag` — semver-validated tagging with latest-tag display and push to origin
+- `git-tag` — semver-validated tagging with latest-tag display and push to origin; `--delete` removes a tag locally and on origin
 - Every command supports `--help` (full usage + examples) and `--version` (unified gitbetter version + homepage URL)
 - Homebrew tap distribution via `pointmatic/tap`
 - CI/CD via GitHub Actions (tests on push/PR, formula auto-bump on tag)
@@ -73,7 +73,8 @@ Provide a set of Homebrew-installable Bash scripts that streamline repetitive gi
 | Argument | Required | Description |
 |---|---|---|
 | `tag` | Yes | A semver tag in `vX.Y.Z` format (first positional arg). X, Y, and Z must be non-negative integers. |
-| `[branch_name]` | No | Branch to push the tag to on origin (second positional arg). Defaults to the current branch. |
+| `[branch_name]` | No | Branch to push the tag to on origin (second positional arg). Defaults to the current branch. Not accepted with `--delete`. |
+| `--delete` | No | Flag. Delete the tag instead of creating it — locally and on origin, wherever it exists, after a report and a confirmation. See FR-6b. |
 | `--help` | No | Flag. Print full usage (description, usage lines, options, examples, homepage) and exit 0. Takes precedence over all other args. |
 | `--version` | No | Flag. Print `gitbetter git-tag v<VERSION>` and the homepage URL; exit 0. Takes precedence over all other args. |
 
@@ -283,6 +284,28 @@ Validate a semver tag, show context, and push it to origin.
 - No tags exist yet → skip "most recent tag" display, proceed normally.
 - Branch name omitted → push tag without specifying a branch (just `git push origin <tag>`).
 
+### FR-6b: git-tag — Tag Deletion (`--delete`)
+
+Delete a tag locally and on origin in one guarded step: check, report, approve, delete.
+
+**Behavior:**
+1. Parse and validate exactly as FR-6: tag required, `vX.Y.Z` format, optional `--prefix NAME` producing the full tag name. `--delete` may appear before or after the tag.
+2. Verify the working directory is inside a git repository.
+3. Check (read-only) whether the tag exists locally, and whether it exists on `origin`. The remote check has three outcomes: found, not found, or could not check.
+4. Report the tag name and one line each for local and remote: found (with the short commit hash) or not found; for the remote, also "could not check".
+5. If there is nothing to delete, say so and exit 0 without prompting.
+6. State the scope — "local and remote", "local only", or "remote only" — and ask for confirmation. The default answer is **no**; declining exits 0 with nothing changed.
+7. Delete the remote tag first (`git push origin --delete refs/tags/<tag>`), then the local tag (`git tag -d <tag>`), skipping whichever was not found.
+8. Display the footer box.
+
+**Edge Cases:**
+- A branch name is given with `--delete` → fail before any git operation.
+- Tag exists only locally, or only on origin → delete just that copy.
+- No `origin` remote, or origin unreachable → remote reported as "could not check" (never "not found"); only the local deletion is offered. If the tag is not local either, exit 0 stating the remote was not checked.
+- Remote deletion rejected (protected tag, no permission) → fail with a non-zero exit; the local tag is kept so the command can be re-run.
+- A branch on origin shares the tag's name → untouched; the deletion addresses `refs/tags/` explicitly.
+- Never uses `--force`.
+
 ### FR-7: CI/CD — GitHub Actions Pipeline
 
 Automated testing on push/PR and Homebrew formula update on tag.
@@ -380,6 +403,8 @@ N/A — interactive terminal scripts with negligible overhead beyond the underly
 - [ ] Pre-commit hook dirty-tree detection works and fold-in amend is functional.
 - [ ] `git-tag v1.0.0` validates semver, shows latest tag, creates and pushes the tag.
 - [ ] `git-tag` rejects invalid formats (`1.0.0`, `v1.0`, `vabc`, duplicate tags).
+- [ ] `git-tag --delete v1.0.0` reports where the tag exists, asks (default no), and deletes it locally and on origin — or only where it was found.
+- [ ] `git-tag --delete` exits 0 without prompting when the tag exists nowhere, reports an unreachable remote as "could not check", and keeps the local tag when the remote deletion fails.
 - [ ] All commands follow the shared UX pattern (header box, context, validation, proof, footer box).
 - [ ] `gitbetter`, `gitbetter --help`, `git-push --help`, `git-commit --help`, `git-merged --help`, `git-tag --help` all print usage and exit 0.
 - [ ] `gitbetter --version`, `git-push --version`, `git-commit --version`, `git-merged --version`, `git-tag --version` all print a unified `v<VERSION>` plus the homepage URL and exit 0, working outside a git repo.

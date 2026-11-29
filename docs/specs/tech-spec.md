@@ -111,7 +111,7 @@ When a helper changes, update it only in `lib/ui.sh` — all commands pick it up
 #### Shared Constants
 
 ```bash
-GITBETTER_VERSION="1.8.0"
+GITBETTER_VERSION="1.9.0"
 GITBETTER_HOMEPAGE="https://github.com/pointmatic/gitbetter"
 ```
 
@@ -248,6 +248,17 @@ To be written. Must follow the same structure as `git-push.sh`.
 | **Tag push** | `run_cmd git push origin "$TAG"` |
 | **Outcome proof** | `git tag -l "$TAG"` displayed as one-liner confirmation |
 
+**Delete mode (`--delete`).** Parsed in the same argument loop as `--prefix` (sets `DELETE_MODE=1`); tag and prefix validation and `FULL_TAG` derivation are shared with create mode. A `branch_name` positional is rejected. After the in-a-repo check, delete mode runs as a self-contained block and exits, before create mode's duplicate checks.
+
+| Aspect | Implementation |
+|--------|---------------|
+| **Local probe** | `git tag -l "$FULL_TAG"`; hash via `git rev-parse --short "refs/tags/$FULL_TAG^{commit}"` |
+| **Remote probe** | `git ls-remote --tags origin "refs/tags/$FULL_TAG" "refs/tags/$FULL_TAG^{}"`. `REMOTE_STATE` is `found` / `missing` / `unknown` — `unknown` when there is no `origin` or `ls-remote` exits non-zero. The `^{}` pattern yields the peeled commit of an annotated tag. |
+| **Report** | `header_box "git-tag --delete"`, then `Tag:` / `Local:` / `Remote:` / `Delete:` lines |
+| **Nothing to delete** | Neither copy found → message, `exit 0`, no prompt |
+| **Approval** | `ask_yn` (default no); on decline print `Aborted.` and `exit 0` |
+| **Deletion order** | `run_cmd git push origin --delete "refs/tags/$FULL_TAG"` first, then `run_cmd git tag -d "$FULL_TAG"`. A failed remote deletion calls `fail` before the local tag is touched. |
+
 ---
 
 ## Data Models
@@ -273,6 +284,7 @@ No configuration files, no environment variables, no dotfiles. All behavior is d
 | `git-commit` | `git-commit [--amend] [--keep\|-k] "message" [branch]` | Same as git-push, but never pushes |
 | `git-merged` | `git-merged [branch]` | Clean up a merged branch: switch to main, pull, delete |
 | `git-tag` | `git-tag <vX.Y.Z> [branch]` | Validate semver, create tag, push to origin |
+| `git-tag` | `git-tag --delete <vX.Y.Z>` | Report where the tag exists, then delete it locally and on origin |
 
 ### Exit Codes
 
@@ -400,6 +412,9 @@ teardown() {
 - Tag creation and push execute correct git commands
 - `--help` → exits 0 with full help text (Usage, Examples, Homepage)
 - `--version` → exits 0 with `gitbetter git-tag v<VERSION>` and homepage URL
+- `--delete`: tag in both places / local only / remote only / neither (no prompt); decline and empty answer leave both intact
+- `--delete`: composes with `--prefix`; flag accepted after the tag; `branch_name`, invalid semver, and missing tag rejected
+- `--delete`: unreachable or absent `origin` reported as "could not check"; remote-deletion failure keeps the local tag; same-named remote branch untouched
 
 ### CI Integration
 

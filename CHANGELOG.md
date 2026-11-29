@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] — 2026-11-29
+
+Tag deletion: `git-tag --delete` removes a mistaken tag locally and on `origin` in one guarded step.
+
+### Added
+
+- **`git-tag --delete vX.Y.Z` — delete a tag locally and on `origin`.** Looks for the tag in both places, reports what it found (with the commit each one points at), and asks before deleting it wherever it exists. The prompt defaults to **no** and names exactly what will go: *local and remote*, *local only*, or *remote only*. If the tag exists in neither place the command says so and exits without prompting. Composes with `--prefix` (`git-tag --delete v2.1.1 --prefix npm` targets `npm-v2.1.1`); does not accept a branch name.
+- **Remote first, then local.** The remote tag is deleted before the local one, so a rejected remote deletion (protected tag, no permission) leaves the local tag in place and the command can be re-run. The deletion addresses `refs/tags/<tag>` explicitly, so a branch that happens to share the tag's name is not touched.
+- **An unreachable remote is not reported as "not found".** With no `origin`, or when `origin` cannot be reached, the report says the remote *could not be checked* and only the local deletion is offered.
+
 ## [1.8.0] — 2026-08-12
 
 Branch management: the summary banner now names the branch you're actually on, and merged branches can be cleaned up after the fact with the new `git-merged` command.

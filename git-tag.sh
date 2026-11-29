@@ -19,12 +19,16 @@ git-tag — validate a semver tag, create it, and push to origin
 
 Usage:
   git-tag [--prefix NAME] vX.Y.Z [branch_name]
+  git-tag --delete [--prefix NAME] vX.Y.Z
   git-tag --help
   git-tag --version
 
 Options:
   --prefix NAME Prepend NAME- to the tag (e.g., --prefix npm → npm-v1.0.0).
                 NAME must match [a-zA-Z0-9][a-zA-Z0-9._-]*
+  --delete      Delete the tag instead of creating it. Looks for it locally
+                and on origin, reports what was found, and asks before
+                deleting it wherever it exists. Takes no branch_name.
   --help        Show this help and exit
   --version     Show version and exit
 
@@ -33,6 +37,8 @@ Examples:
   git-tag v1.2.3 main
   git-tag v2.1.1 --prefix npm
   git-tag v1.0.0 main --prefix ios
+  git-tag --delete v1.0.0
+  git-tag --delete v2.1.1 --prefix npm
 
 Homepage: ${GITBETTER_HOMEPAGE}
 EOF
@@ -48,6 +54,7 @@ esac
 PREFIX=""
 TAG=""
 BRANCH_NAME=""
+DELETE_MODE=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -56,6 +63,10 @@ while [[ $# -gt 0 ]]; do
                 && { echo -e "\n  ${CROSS} ${R}--prefix requires a value.${RESET}\n"; exit 1; }
             PREFIX="$2"
             shift 2
+            ;;
+        --delete)
+            DELETE_MODE=1
+            shift
             ;;
         --*)
             echo -e "\n  ${CROSS} ${R}Unknown flag: $1${RESET}\n"
@@ -76,9 +87,18 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -z "${TAG}" ]] && {
-    echo -e "\n  ${BOLD}Usage:${RESET}  git-tag ${C}[--prefix NAME] \"vX.Y.Z\"${RESET} ${DIM}[branch_name]${RESET}\n"
+    if (( DELETE_MODE )); then
+        echo -e "\n  ${BOLD}Usage:${RESET}  git-tag ${C}--delete [--prefix NAME] \"vX.Y.Z\"${RESET}\n"
+    else
+        echo -e "\n  ${BOLD}Usage:${RESET}  git-tag ${C}[--prefix NAME] \"vX.Y.Z\"${RESET} ${DIM}[branch_name]${RESET}\n"
+    fi
     exit 1
 }
+
+if (( DELETE_MODE )) && [[ -n "${BRANCH_NAME}" ]]; then
+    echo -e "\n  ${CROSS} ${R}--delete does not take a branch name (got: ${BRANCH_NAME}).${RESET}\n"
+    exit 1
+fi
 
 # ── Validate Prefix (if given) ──────────────────────────────
 if [[ -n "${PREFIX}" ]]; then
@@ -108,6 +128,103 @@ fi
 # ── Validate Environment ────────────────────────────────────
 git rev-parse --is-inside-work-tree &>/dev/null \
     || fail "Not inside a git repository."
+
+# ── Delete Mode ──────────────────────────────────────────────
+# Check → report → approve → delete. Everything before the approval
+# prompt is read-only.
+if (( DELETE_MODE )); then
+    # Local probe.
+    LOCAL_SHA=""
+    if [[ -n "$(git tag -l "${FULL_TAG}")" ]]; then
+        LOCAL_SHA="$(git rev-parse --short "refs/tags/${FULL_TAG}^{commit}" 2>/dev/null \
+            || git rev-parse --short "refs/tags/${FULL_TAG}")"
+    fi
+
+    # Remote probe — three states. A failed probe (no origin, offline,
+    # auth) is "unknown", never "missing": claiming the tag is absent
+    # from a remote we could not reach would be misleading.
+    REMOTE_STATE="unknown"
+    REMOTE_SHA=""
+    if git remote get-url origin &>/dev/null; then
+        # The second pattern picks up the peeled commit of an annotated
+        # tag, which ls-remote lists after the tag object itself.
+        if REMOTE_OUT="$(git ls-remote --tags origin \
+                "refs/tags/${FULL_TAG}" "refs/tags/${FULL_TAG}^{}" 2>/dev/null)"; then
+            if [[ -n "${REMOTE_OUT}" ]]; then
+                REMOTE_STATE="found"
+                REMOTE_SHA="$(echo "${REMOTE_OUT}" | tail -n 1 | cut -c1-7)"
+            else
+                REMOTE_STATE="missing"
+            fi
+        fi
+    fi
+
+    # Report.
+    echo ""
+    header_box "git-tag --delete"
+    echo ""
+    info "${BOLD}Tag:${RESET}      ${R}${FULL_TAG}${RESET}"
+    if [[ -n "${LOCAL_SHA}" ]]; then
+        info "${BOLD}Local:${RESET}    ${G}found${RESET}  ${DIM}${LOCAL_SHA}${RESET}"
+    else
+        info "${BOLD}Local:${RESET}    ${DIM}not found${RESET}"
+    fi
+    case "${REMOTE_STATE}" in
+        found)   info "${BOLD}Remote:${RESET}   ${G}found${RESET}  ${DIM}${REMOTE_SHA}${RESET}  ${DIM}(origin)${RESET}" ;;
+        missing) info "${BOLD}Remote:${RESET}   ${DIM}not found${RESET}  ${DIM}(origin)${RESET}" ;;
+        *)       warn "${BOLD}Remote:${RESET}   ${Y}could not check${RESET}  ${DIM}(no origin, or origin unreachable)${RESET}" ;;
+    esac
+
+    # What is there to delete?
+    if [[ -n "${LOCAL_SHA}" && "${REMOTE_STATE}" == "found" ]]; then
+        SCOPE="local and remote"
+    elif [[ -n "${LOCAL_SHA}" ]]; then
+        SCOPE="local only"
+    elif [[ "${REMOTE_STATE}" == "found" ]]; then
+        SCOPE="remote only"
+    else
+        echo ""
+        if [[ "${REMOTE_STATE}" == "unknown" ]]; then
+            info "Nothing to delete locally; the remote was not checked."
+        else
+            info "Nothing to delete — ${BOLD}${FULL_TAG}${RESET} exists neither locally nor on origin."
+        fi
+        echo ""
+        exit 0
+    fi
+
+    info "${BOLD}Delete:${RESET}   ${Y}${SCOPE}${RESET}"
+
+    if ! ask_yn "Delete tag ${FULL_TAG} (${SCOPE})?"; then
+        echo -e "\n  ${DIM}Aborted.${RESET}\n"
+        exit 0
+    fi
+
+    # Remote first: if it fails, the local tag is still there and the
+    # command can simply be re-run. The full refs/tags/ path keeps a
+    # same-named branch on the remote out of it.
+    if [[ "${REMOTE_STATE}" == "found" ]]; then
+        banner "Remote"
+        if ! run_cmd git push origin --delete "refs/tags/${FULL_TAG}"; then
+            if [[ -n "${LOCAL_SHA}" ]]; then
+                fail "Could not delete ${BOLD}${FULL_TAG}${RESET}${R} from origin. The local tag was kept — nothing changed."
+            fi
+            fail "Could not delete ${BOLD}${FULL_TAG}${RESET}${R} from origin — nothing changed."
+        fi
+        success "Tag ${BOLD}${FULL_TAG}${RESET} deleted from origin."
+    fi
+
+    if [[ -n "${LOCAL_SHA}" ]]; then
+        banner "Local"
+        run_cmd git tag -d "${FULL_TAG}"
+        success "Tag ${BOLD}${FULL_TAG}${RESET} deleted locally."
+    fi
+
+    echo ""
+    footer_box
+    echo ""
+    exit 0
+fi
 
 # ── Duplicate Tag Check ─────────────────────────────────────
 if [[ -n "$(git tag -l "${FULL_TAG}")" ]]; then

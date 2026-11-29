@@ -37,7 +37,7 @@ teardown() {
 @test "git-tag: --version prints version and homepage, exits 0" {
     run "${GIT_TAG_SH}" --version
     [ "${status}" -eq 0 ]
-    [[ "${output}" == *"gitbetter git-tag v1.8.0"* ]]
+    [[ "${output}" == *"gitbetter git-tag v1.9.0"* ]]
     [[ "${output}" == *"https://github.com/pointmatic/gitbetter"* ]]
 }
 
@@ -238,4 +238,183 @@ teardown() {
     [[ "${output}" == *"--prefix"* ]]
     [[ "${output}" == *"NAME-"* ]]
     [[ "${output}" == *"[--prefix NAME]"* ]]
+}
+
+# ── --delete flag (F.c.4) ───────────────────────────────────
+
+# Create a tag locally and on the bare remote.
+tag_local_and_remote() {
+    git push -q -u origin main
+    git tag "$1"
+    git push -q origin "$1"
+}
+
+remote_has_tag() {
+    git ls-remote --tags origin "refs/tags/$1" | grep -q .
+}
+
+remote_lacks_tag() {
+    [ -z "$(git ls-remote --tags origin "refs/tags/$1")" ]
+}
+
+@test "git-tag --delete: tag in both places is reported and deleted from both" {
+    tag_local_and_remote v1.0.0
+    run bash -c "echo y | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Local:"*"found"* ]]
+    [[ "${output}" == *"Remote:"*"found"* ]]
+    [[ "${output}" == *"local and remote"* ]]
+    [[ "${output}" == *"All done."* ]]
+    [ -z "$(git tag -l v1.0.0)" ]
+    remote_lacks_tag v1.0.0
+}
+
+@test "git-tag --delete: report shows the tag's short commit hash" {
+    tag_local_and_remote v1.0.0
+    local short
+    short="$(git rev-parse --short v1.0.0)"
+    run bash -c "echo n | '${GIT_TAG_SH}' --delete v1.0.0"
+    [[ "${output}" == *"${short}"* ]]
+}
+
+@test "git-tag --delete: local-only tag is deleted, remote reported not found" {
+    git push -q -u origin main
+    git tag v1.0.0
+    run bash -c "echo y | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Remote:"*"not found"* ]]
+    [[ "${output}" == *"local only"* ]]
+    [ -z "$(git tag -l v1.0.0)" ]
+}
+
+@test "git-tag --delete: remote-only tag is deleted, local reported not found" {
+    git push -q -u origin main
+    tag_on_remote v1.0.0
+    run bash -c "echo y | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Local:"*"not found"* ]]
+    [[ "${output}" == *"remote only"* ]]
+    remote_lacks_tag v1.0.0
+}
+
+@test "git-tag --delete: tag found nowhere exits 0 without prompting" {
+    git push -q -u origin main
+    run "${GIT_TAG_SH}" --delete v1.0.0 </dev/null
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Nothing to delete"* ]]
+    [[ "${output}" != *"Delete:"* ]]
+    [[ "${output}" != *"Aborted."* ]]
+    [[ "${output}" != *"All done."* ]]
+}
+
+@test "git-tag --delete: declining leaves both tags intact and exits 0" {
+    tag_local_and_remote v1.0.0
+    run bash -c "echo n | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Aborted."* ]]
+    [ "$(git tag -l v1.0.0)" = "v1.0.0" ]
+    remote_has_tag v1.0.0
+}
+
+@test "git-tag --delete: empty answer defaults to no" {
+    tag_local_and_remote v1.0.0
+    run bash -c "echo '' | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Aborted."* ]]
+    [ "$(git tag -l v1.0.0)" = "v1.0.0" ]
+    remote_has_tag v1.0.0
+}
+
+@test "git-tag --delete: --prefix deletes the prefixed tag only" {
+    tag_local_and_remote v1.0.0
+    git tag npm-v1.0.0
+    git push -q origin npm-v1.0.0
+    run bash -c "echo y | '${GIT_TAG_SH}' --prefix npm --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"npm-v1.0.0"* ]]
+    [ -z "$(git tag -l npm-v1.0.0)" ]
+    remote_lacks_tag npm-v1.0.0
+    [ "$(git tag -l v1.0.0)" = "v1.0.0" ]
+    remote_has_tag v1.0.0
+}
+
+@test "git-tag --delete: flag after the version works too" {
+    tag_local_and_remote v1.0.0
+    run bash -c "echo y | '${GIT_TAG_SH}' v1.0.0 --delete"
+    [ "${status}" -eq 0 ]
+    [ -z "$(git tag -l v1.0.0)" ]
+}
+
+@test "git-tag --delete: branch_name argument is rejected" {
+    tag_local_and_remote v1.0.0
+    run "${GIT_TAG_SH}" --delete v1.0.0 main
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"--delete does not take a branch"* ]]
+    [ "$(git tag -l v1.0.0)" = "v1.0.0" ]
+}
+
+@test "git-tag --delete: invalid semver rejected" {
+    run "${GIT_TAG_SH}" --delete 1.0.0
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"Invalid tag format"* ]]
+}
+
+@test "git-tag --delete: missing tag prints usage and exits 1" {
+    run "${GIT_TAG_SH}" --delete
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"Usage:"* ]]
+}
+
+@test "git-tag --delete: unreachable remote reported as 'could not check', local only offered" {
+    git tag v1.0.0
+    git remote set-url origin "${TMP_ROOT}/does-not-exist.git"
+    run bash -c "echo y | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Remote:"*"could not check"* ]]
+    [[ "${output}" != *"Remote:"*"not found"* ]]
+    [[ "${output}" == *"local only"* ]]
+    [ -z "$(git tag -l v1.0.0)" ]
+}
+
+@test "git-tag --delete: no origin remote reported as 'could not check'" {
+    git tag v1.0.0
+    git remote remove origin
+    run bash -c "echo n | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Remote:"*"could not check"* ]]
+}
+
+@test "git-tag --delete: unreachable remote and no local tag does not claim the tag is absent" {
+    git remote set-url origin "${TMP_ROOT}/does-not-exist.git"
+    run "${GIT_TAG_SH}" --delete v1.0.0 </dev/null
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"could not check"* ]]
+    [[ "${output}" != *"Delete:"* ]]
+    [[ "${output}" != *"Aborted."* ]]
+}
+
+@test "git-tag --delete: remote deletion failure keeps the local tag and exits non-zero" {
+    tag_local_and_remote v1.0.0
+    block_pushes_to_remote "remote: tag deletion blocked"
+    run bash -c "echo y | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"local tag was kept"* ]]
+    [ "$(git tag -l v1.0.0)" = "v1.0.0" ]
+    remote_has_tag v1.0.0
+}
+
+@test "git-tag --delete: same-named branch on the remote is untouched" {
+    tag_local_and_remote v1.0.0
+    git push -q origin main:refs/heads/v1.0.0
+    run bash -c "echo y | '${GIT_TAG_SH}' --delete v1.0.0"
+    [ "${status}" -eq 0 ]
+    remote_lacks_tag v1.0.0
+    git ls-remote --heads origin refs/heads/v1.0.0 | grep -q .
+}
+
+@test "git-tag --help: output documents --delete" {
+    run "${GIT_TAG_SH}" --help
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"--delete"* ]]
+    [[ "${output}" == *"git-tag --delete v1.0.0"* ]]
 }
