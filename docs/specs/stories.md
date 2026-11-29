@@ -199,6 +199,36 @@ git-tag --delete vX.Y.Z [--prefix NAME]
 
 ---
 
+### Story F.d: v1.9.1 Fix the Homebrew formula auto-bump workflow and re-release [Done]
+
+The `Update Homebrew Formula` workflow failed on the v1.9.0 tag push (tag at `ded19f5`):
+
+```
+.../dawidd6/action-homebrew-bump-formula/v4/main.rb:31:in 'Homebrew.git':
+  undefined method 'safe_system' for module Homebrew (NoMethodError)
+```
+
+The action runs `brew update-reset` before its own script, so it always executes against the newest Homebrew (7.0.17 in that run). `@v4` (2024-10) calls an internal Homebrew helper that has since been removed. Upstream fixed it in commit `e762a0d` ("Fix safe_system undefined error"), first shipped in `v9`; the latest tag is `v11` (2026-11-17). Inputs used here (`token`, `tap`, `formula`, `tag`) are unchanged between v4 and v11.
+
+The workflow only runs on a tag push, from the tagged commit, so the fix does nothing for v1.9.0, which is already tagged. This story therefore owns a **patch** release, `v1.9.1` — no functional code changes; it pushes 1.9.0's content through the repaired pipeline (the F.b precedent) and is the first real test of the `@v11` pin.
+
+- [x] `.github/workflows/update-homebrew.yml`: `dawidd6/action-homebrew-bump-formula@v4` → `@v11`; comment rewritten (why the pin must stay current; the action now runs `brew trust` itself)
+- [x] `docs/specs/features.md` (FR-8) and `docs/specs/tech-spec.md` (workflow snippet): `@v4` → `@v11`
+- [x] `README.md`: workflow filename corrected (`homebrew.yml` → `update-homebrew.yml`)
+- [x] `.github/dependabot.yml` (new): `github-actions` ecosystem, monthly, all updates grouped into one PR — so a stale action pin is flagged instead of discovered at release time
+- [x] Bump version 1.9.0 → 1.9.1: `GITBETTER_VERSION` in `lib/ui.sh` + `--version` assertions in all `tests/*.bats` (+ the constant quoted in `tech-spec.md`)
+- [x] `CHANGELOG.md`: `## [1.9.1]` entry (release-pipeline fix; no functional code changes)
+- [x] shellcheck + `bats tests/` pass
+- [ ] Commit, tag `v1.9.1`, push tag → confirm the workflow succeeds and approve the auto-bump PR on `homebrew-tap` — **developer's step**; the workflow cannot be exercised locally or by CI
+
+**Notes.**
+- Dependabot PRs pass CI without exercising `update-homebrew.yml` (it only runs on tag pushes). A PR that bumps the Homebrew action is only proven by the next release tag — read its release notes before merging.
+- Expect a first Dependabot PR soon after this lands: `actions/checkout@v4` and `bats-core/bats-action@3.0.0` in `ci.yml` have not been reviewed for newer versions.
+- `HOMEBREW_NO_REQUIRE_TAP_TRUST` is kept as a fallback. Not verified whether Homebrew 7 still honors it; v11 trusts the tap itself, so it should no longer matter.
+- **v1.9.0 has not reached Homebrew** — its bump run is the failure above. v1.8.0 did go through (developer-confirmed: the formula is published at 1.8.0), so `@v4` still worked at that release and broke on a Homebrew update between the two tags.
+
+---
+
 ## Future
 
 <!--

@@ -111,7 +111,7 @@ When a helper changes, update it only in `lib/ui.sh` — all commands pick it up
 #### Shared Constants
 
 ```bash
-GITBETTER_VERSION="1.9.0"
+GITBETTER_VERSION="1.9.1"
 GITBETTER_HOMEPAGE="https://github.com/pointmatic/gitbetter"
 ```
 
@@ -494,7 +494,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Update Homebrew formula
-        uses: dawidd6/action-homebrew-bump-formula@v4
+        uses: dawidd6/action-homebrew-bump-formula@v11
         with:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           tap: pointmatic/tap

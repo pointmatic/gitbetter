@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.1] — 2026-11-29
+
+Release-pipeline re-release. No functional code changes — this delivers v1.9.0's `git-tag --delete` to Homebrew.
+
+### Fixed
+
+- **Formula auto-bump works again.** The release workflow pinned `dawidd6/action-homebrew-bump-formula@v4`, which fails on Homebrew 7 (`undefined method 'safe_system' for module Homebrew`), so the v1.9.0 tag produced no bump PR on `pointmatic/homebrew-tap` and 1.9.0 never reached Homebrew. The pin is now `@v11`.
+
+### Internal
+
+- Dependabot now watches the GitHub Actions pinned in `.github/workflows/` (monthly, one grouped PR), so an out-of-date action is flagged before it breaks a release.
+
 ## [1.9.0] — 2026-11-29
 
 Tag deletion: `git-tag --delete` removes a mistaken tag locally and on `origin` in one guarded step.

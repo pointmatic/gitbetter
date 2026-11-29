@@ -128,7 +128,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ### Homebrew formula auto-bump
 
-Pushing a tag matching `v*` triggers `.github/workflows/homebrew.yml`, which updates the `gitbetter` formula in `pointmatic/homebrew-tap` via [`dawidd6/action-homebrew-bump-formula`](https://github.com/dawidd6/action-homebrew-bump-formula).
+Pushing a tag matching `v*` triggers `.github/workflows/update-homebrew.yml`, which updates the `gitbetter` formula in `pointmatic/homebrew-tap` via [`dawidd6/action-homebrew-bump-formula`](https://github.com/dawidd6/action-homebrew-bump-formula).
 
 **Required repository secret:** `HOMEBREW_TAP_TOKEN` — a GitHub personal access token (fine-grained or classic) with `contents: write` permission on `pointmatic/homebrew-tap`. Set it under **Settings → Secrets and variables → Actions**.
 

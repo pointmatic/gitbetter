@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Pointmatic
+# SPDX-License-Identifier: Apache-2.0
+#
+# Keeps the actions pinned in .github/workflows/ current. A stale pin on
+# the Homebrew bump action broke the v1.9.0 release (see CHANGELOG 1.9.1).
+#
+# Monthly, with all action updates grouped into a single PR, to keep the
+# CI minutes spent on Dependabot PRs to roughly one run a month.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]

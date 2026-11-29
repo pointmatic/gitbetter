@@ -12,15 +12,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Homebrew >= 5.1.15 refuses to load formulae from non-official taps
-      # unless they are trusted (becomes the default at 6.0 / 5.2). The bump
-      # action does a `Formula[...]` *load* (not an install), which trips the
-      # check. `brew trust` is interactive-by-design (human reviews the tap's
-      # code) with no non-interactive flag, so it broken-pipes in CI's no-TTY
-      # shell. The documented CI mechanism during the transition is this env
-      # var. Revisit before Homebrew 6.0 / 5.2 removes it.
+      # Keep this action current: it runs `brew update-reset` first, so it
+      # always executes against the newest Homebrew, and an old pin breaks
+      # when Homebrew removes an internal API. (@v4 died on Homebrew 7 with
+      # "undefined method 'safe_system' for module Homebrew"; fixed in v9.)
+      #
+      # Homebrew refuses to load formulae from untrusted non-official taps.
+      # From v8 the action runs `brew trust <tap>` itself after tapping. The
+      # env var below is the older transition-period bypass, kept as a
+      # harmless fallback; drop it once a release has gone through without it.
       - name: Update Homebrew formula
-        uses: dawidd6/action-homebrew-bump-formula@v4
+        uses: dawidd6/action-homebrew-bump-formula@v11
         env:
           HOMEBREW_NO_REQUIRE_TAP_TRUST: "1"
         with:

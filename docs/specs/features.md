@@ -313,7 +313,7 @@ Automated testing on push/PR and Homebrew formula update on tag.
 **Behavior:**
 1. On every push and pull request to `main`, run CI tests (shellcheck, script tests).
 2. On push of a tag matching `v*`, trigger the Homebrew formula update workflow.
-3. The formula update uses `dawidd6/action-homebrew-bump-formula@v4` to bump the `gitbetter` formula in the `pointmatic/tap` tap.
+3. The formula update uses `dawidd6/action-homebrew-bump-formula@v11` to bump the `gitbetter` formula in the `pointmatic/tap` tap.
 4. The tap token is stored as the `HOMEBREW_TAP_TOKEN` GitHub secret.
 
 **Edge Cases:**
